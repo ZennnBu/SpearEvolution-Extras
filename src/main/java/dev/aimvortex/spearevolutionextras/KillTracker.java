@@ -3,7 +3,6 @@ package dev.aimvortex.spearevolutionextras;
 
 import net.kyori.adventure.text.Component;
 import org.bukkit.NamespacedKey;
-import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -34,8 +33,7 @@ public final class KillTracker implements Listener {
 
     @EventHandler
     public void onEntityDeath(EntityDeathEvent event) {
-        Entity entity = event.getEntity();
-        Player killer = entity.getKiller();
+        Player killer = event.getEntity().getKiller();
 
         if (killer == null) {
             return;
