@@ -1,6 +1,7 @@
 
 package dev.aimvortex.spearevolutionextras;
 
+import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.NamespacedKey;
 import org.bukkit.command.Command;
@@ -13,6 +14,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 public final class SpearCommand implements CommandExecutor, TabCompleter {
@@ -20,7 +22,7 @@ public final class SpearCommand implements CommandExecutor, TabCompleter {
     private final SpearEvolutionExtras plugin;
     private final NamespacedKey spearKey;
     private final NamespacedKey glowKey;
-    private final KillTracker killTracker;
+    private final NamespacedKey selectedPowerKey;
 
     private final String[] powers = {
             "fireball",
@@ -36,7 +38,7 @@ public final class SpearCommand implements CommandExecutor, TabCompleter {
         this.plugin = plugin;
         this.spearKey = new NamespacedKey(plugin, "spear");
         this.glowKey = new NamespacedKey(plugin, "glow");
-        this.killTracker = new KillTracker(plugin);
+        this.selectedPowerKey = new NamespacedKey(plugin, "selected_power");
     }
 
     @Override
@@ -57,15 +59,36 @@ public final class SpearCommand implements CommandExecutor, TabCompleter {
         }
 
         switch (args[0].toLowerCase()) {
+            case "gui" -> plugin.getPowerGUI().open(player);
+
             case "glow" -> toggleGlow(player);
 
             case "powers" -> {
                 if (args.length == 1) {
-                    showPowers(player);
+                    plugin.getPowerGUI().open(player);
                 } else {
                     showPowerStatus(player, args[1].toLowerCase());
                 }
             }
+
+            case "select" -> {
+                if (args.length < 2) {
+                    player.sendMessage(color(
+                            "&cUsage: /spear select <power>"
+                    ));
+                } else {
+                    selectPower(player, args[1].toLowerCase());
+                }
+            }
+
+            case "power" -> useSelectedPower(player);
+
+            case "kills" -> player.sendMessage(color(
+                    "&d&lSPEARKILLS &7» &f"
+                            + plugin.getPowerGUI().getKills(player)
+            ));
+
+            case "top" -> showLeaderboard(player);
 
             default -> sendHelp(player);
         }
@@ -77,7 +100,7 @@ public final class SpearCommand implements CommandExecutor, TabCompleter {
         ItemStack item = player.getInventory().getItemInMainHand();
 
         if (item.getType().isAir()) {
-            player.sendMessage(color("&cHold your Spear first."));
+            player.sendMessage(color("&cHold your Evolution Spear first."));
             return;
         }
 
@@ -121,57 +144,74 @@ public final class SpearCommand implements CommandExecutor, TabCompleter {
         ));
     }
 
-    private void showPowers(Player player) {
-        int kills = killTracker.getKills(player);
-
-        player.sendMessage(color("&5&lSpearEvolution &d&lPowers"));
-        player.sendMessage(color("&7Your kills: &f" + kills));
-        player.sendMessage(color("&8&m--------------------------"));
-
-        for (String power : powers) {
-            String path = "powers." + power;
-
-            if (!plugin.getConfig().getBoolean(path + ".enabled", true)) {
-                player.sendMessage(color(
-                        "&c" + formatPower(power) + " &7- Disabled"
-                ));
-                continue;
-            }
-
-            int requiredKills = plugin.getConfig().getInt(
-                    path + ".unlock-kills", Integer.MAX_VALUE
-            );
-
-            if (kills >= requiredKills) {
-                player.sendMessage(color(
-                        "&a✔ &f" + formatPower(power) + " &7- &aUnlocked"
-                ));
-            } else {
-                player.sendMessage(color(
-                        "&c✘ &f" + formatPower(power)
-                                + " &7- &c" + requiredKills + " kills"
-                ));
-            }
-        }
-
-        player.sendMessage(color("&8&m--------------------------"));
-        player.sendMessage(color("&7Use &d/spear powers <power>"));
-    }
-
-    private void showPowerStatus(Player player, String power) {
-        String path = "powers." + power;
-
+    private void selectPower(Player player, String power) {
         if (!isValidPower(power)) {
             player.sendMessage(color("&cUnknown power. Use &f/spear powers"));
             return;
         }
 
+        String path = "powers." + power;
+
         if (!plugin.getConfig().getBoolean(path + ".enabled", true)) {
-            player.sendMessage(color("&cThis power is currently disabled."));
+            player.sendMessage(color("&cThis power is disabled by the admin."));
             return;
         }
 
-        int kills = killTracker.getKills(player);
+        int kills = plugin.getPowerGUI().getKills(player);
+        int requiredKills = plugin.getConfig().getInt(
+                path + ".unlock-kills", Integer.MAX_VALUE
+        );
+
+        if (kills < requiredKills) {
+            player.sendMessage(color(
+                    "&cLocked! You need &f"
+                            + (requiredKills - kills) + " &cmore kills."
+            ));
+            return;
+        }
+
+        player.getPersistentDataContainer().set(
+                selectedPowerKey,
+                PersistentDataType.STRING,
+                power
+        );
+
+        player.sendMessage(color(
+                "&d&lSPEAR POWER &7» &aSelected: &f"
+                        + formatPower(power)
+        ));
+    }
+
+    private void useSelectedPower(Player player) {
+        String selected = plugin.getPowerGUI().getSelectedPower(player);
+
+        if (selected.equalsIgnoreCase("None")) {
+            player.sendMessage(color(
+                    "&cYou haven't selected a power yet."
+            ));
+            player.sendMessage(color(
+                    "&7Use &d/spear gui &7to select an unlocked power."
+            ));
+            return;
+        }
+
+        plugin.getPowerManager().activate(player, selected);
+    }
+
+    private void showPowerStatus(Player player, String power) {
+        if (!isValidPower(power)) {
+            player.sendMessage(color("&cUnknown power. Use &f/spear powers"));
+            return;
+        }
+
+        String path = "powers." + power;
+
+        if (!plugin.getConfig().getBoolean(path + ".enabled", true)) {
+            player.sendMessage(color("&cThis power is disabled."));
+            return;
+        }
+
+        int kills = plugin.getPowerGUI().getKills(player);
         int requiredKills = plugin.getConfig().getInt(
                 path + ".unlock-kills", Integer.MAX_VALUE
         );
@@ -182,14 +222,45 @@ public final class SpearCommand implements CommandExecutor, TabCompleter {
 
         if (kills >= requiredKills) {
             player.sendMessage(color("&aStatus: Unlocked"));
-            player.sendMessage(color(
-                    "&ePower activation will be added in the next update."
-            ));
         } else {
             player.sendMessage(color(
                     "&cLocked! You need &f"
                             + (requiredKills - kills) + " &cmore kills."
             ));
+        }
+    }
+
+    private void showLeaderboard(Player player) {
+        List<Player> online = new ArrayList<>(Bukkit.getOnlinePlayers());
+
+        online.sort(Comparator.comparingInt(
+                (Player p) -> plugin.getPowerGUI().getKills(p)
+        ).reversed());
+
+        int limit = plugin.getConfig().getInt(
+                "leaderboard.top-players", 10
+        );
+
+        player.sendMessage(color("&d&lSPEARKILLS LEADERBOARD"));
+
+        int rank = 1;
+
+        for (Player target : online) {
+            if (rank > limit) {
+                break;
+            }
+
+            player.sendMessage(color(
+                    "&e#" + rank + " &f" + target.getName()
+                            + " &7- &d"
+                            + plugin.getPowerGUI().getKills(target)
+            ));
+
+            rank++;
+        }
+
+        if (online.isEmpty()) {
+            player.sendMessage(color("&7No players online."));
         }
     }
 
@@ -217,10 +288,15 @@ public final class SpearCommand implements CommandExecutor, TabCompleter {
     }
 
     private void sendHelp(Player player) {
-        player.sendMessage(color("&5&lSpearEvolution Extras"));
+        player.sendMessage(color("&5&lSpearEvolution &d&lExtras"));
+        player.sendMessage(color("&d/spear gui &7- Open power GUI"));
         player.sendMessage(color("&d/spear glow &7- Toggle Spear glow"));
-        player.sendMessage(color("&d/spear powers &7- View all powers"));
-        player.sendMessage(color("&d/spear powers <power> &7- Check power status"));
+        player.sendMessage(color("&d/spear powers &7- View powers GUI"));
+        player.sendMessage(color("&d/spear powers <power> &7- Check power"));
+        player.sendMessage(color("&d/spear select <power> &7- Select unlocked power"));
+        player.sendMessage(color("&d/spear power &7- Use selected power"));
+        player.sendMessage(color("&d/spear kills &7- View your SpearKills"));
+        player.sendMessage(color("&d/spear top &7- SpearKills leaderboard"));
     }
 
     private String color(String message) {
@@ -237,10 +313,13 @@ public final class SpearCommand implements CommandExecutor, TabCompleter {
         List<String> completions = new ArrayList<>();
 
         if (args.length == 1) {
-            completions.add("glow");
-            completions.add("powers");
+            completions.addAll(List.of(
+                    "gui", "glow", "powers", "select",
+                    "power", "kills", "top"
+            ));
         } else if (args.length == 2
-                && args[0].equalsIgnoreCase("powers")) {
+                && (args[0].equalsIgnoreCase("select")
+                || args[0].equalsIgnoreCase("powers"))) {
             completions.addAll(List.of(powers));
         }
 
