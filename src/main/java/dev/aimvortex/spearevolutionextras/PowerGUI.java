@@ -17,13 +17,11 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 
 public final class PowerGUI implements Listener {
 
     private final SpearEvolutionExtras plugin;
-    private final NamespacedKey killsKey;
     private final NamespacedKey selectedPowerKey;
 
     private final String[] powers = {
@@ -42,28 +40,31 @@ public final class PowerGUI implements Listener {
 
     public PowerGUI(SpearEvolutionExtras plugin) {
         this.plugin = plugin;
-        this.killsKey = new NamespacedKey(plugin, "kills");
-        this.selectedPowerKey = new NamespacedKey(plugin, "selected_power");
+        this.selectedPowerKey = new NamespacedKey(
+                plugin, "selected_power"
+        );
     }
 
     public void open(Player player) {
-        if (!plugin.getConfig().getBoolean("gui.enabled", true)) {
-            player.sendMessage(color("&cThe Spear GUI is disabled."));
+        if (!plugin.getConfig().getBoolean(
+                "gui.enabled", true
+        )) {
+            player.sendMessage(color(
+                    "&cThe Spear GUI is disabled."
+            ));
             return;
         }
 
-        int size = plugin.getConfig().getInt("gui.size", 54);
-        size = Math.max(27, Math.min(54, size));
-
         String title = plugin.getConfig().getString(
-                "gui.title", "&5&lSpear Power Control"
+                "gui.title",
+                "&5&lSpear Power Control"
         );
 
         PowerGUIHolder holder = new PowerGUIHolder();
 
         Inventory inventory = Bukkit.createInventory(
                 holder,
-                size,
+                54,
                 color(title)
         );
 
@@ -72,22 +73,18 @@ public final class PowerGUI implements Listener {
         fillBackground(inventory);
 
         for (int i = 0; i < powers.length; i++) {
-            if (powerSlots[i] < size) {
-                inventory.setItem(
-                        powerSlots[i],
-                        createPowerItem(player, powers[i])
-                );
-            }
+            inventory.setItem(
+                    powerSlots[i],
+                    createPowerItem(player, powers[i])
+            );
         }
-
-        int kills = getKills(player);
 
         inventory.setItem(31, createItem(
                 Material.PLAYER_HEAD,
                 "&d&lYour Spear Stats",
                 List.of(
                         "&7Player: &f" + player.getName(),
-                        "&7SpearKills: &f" + kills,
+                        "&7SpearKills: &f" + getKills(player),
                         "&7Selected: &a" + getSelectedPower(player),
                         "",
                         "&eClick a power to select it"
@@ -103,8 +100,9 @@ public final class PowerGUI implements Listener {
             );
         }
 
-        if (player.hasPermission("spearevolutionextras.admin")
-                || player.isOp()) {
+        if (player.hasPermission(
+                "spearevolutionextras.admin"
+        ) || player.isOp()) {
             inventory.setItem(
                     45,
                     createAdminItem()
@@ -126,7 +124,10 @@ public final class PowerGUI implements Listener {
         }
     }
 
-    private ItemStack createPowerItem(Player player, String power) {
+    private ItemStack createPowerItem(
+            Player player,
+            String power
+    ) {
         String path = "powers." + power;
 
         boolean enabled = plugin.getConfig().getBoolean(
@@ -134,19 +135,22 @@ public final class PowerGUI implements Listener {
         );
 
         int requiredKills = plugin.getConfig().getInt(
-                path + ".unlock-kills", Integer.MAX_VALUE
+                path + ".unlock-kills",
+                Integer.MAX_VALUE
         );
 
         int kills = getKills(player);
         boolean unlocked = kills >= requiredKills;
+
         boolean selected = power.equalsIgnoreCase(
                 getSelectedPower(player)
         );
 
-        Material material = getPowerMaterial(power);
-
         List<String> lore = new ArrayList<>();
-        lore.add(color("&7Required kills: &f" + requiredKills));
+
+        lore.add(color(
+                "&7Required kills: &f" + requiredKills
+        ));
 
         if (!enabled) {
             lore.add(color("&cDisabled by server admin"));
@@ -157,8 +161,11 @@ public final class PowerGUI implements Listener {
                     : "&eClick to select"));
         } else {
             lore.add(color("&cLocked"));
-            lore.add(color("&7You need &f"
-                    + (requiredKills - kills) + " &7more kills"));
+            lore.add(color(
+                    "&7You need &f"
+                            + (requiredKills - kills)
+                            + " &7more kills"
+            ));
         }
 
         if (selected) {
@@ -167,7 +174,7 @@ public final class PowerGUI implements Listener {
         }
 
         return createItem(
-                material,
+                getPowerMaterial(power),
                 (enabled && unlocked ? "&a" : "&c")
                         + "&l" + formatPower(power),
                 lore
@@ -176,36 +183,30 @@ public final class PowerGUI implements Listener {
 
     private ItemStack createLeaderboardItem() {
         List<String> lore = new ArrayList<>();
-        lore.add(color("&7Top players by SpearKills:"));
 
-        List<Player> players = new ArrayList<>(
-                Bukkit.getOnlinePlayers()
-        );
-
-        players.sort(Comparator.comparingInt(
-                this::getKills
-        ).reversed());
+        lore.add(color("&7All saved players by SpearKills:"));
 
         int limit = plugin.getConfig().getInt(
                 "leaderboard.top-players", 10
         );
 
+        List<SpearKillStorage.KillEntry> entries =
+                plugin.getKillStorage().getTopPlayers(limit);
+
         int rank = 1;
 
-        for (Player player : players) {
-            if (rank > limit) {
-                break;
-            }
-
-            lore.add(color("&e#" + rank + " &f"
-                    + player.getName() + " &7- &d"
-                    + getKills(player)));
+        for (SpearKillStorage.KillEntry entry : entries) {
+            lore.add(color(
+                    "&e#" + rank
+                            + " &f" + entry.name()
+                            + " &7- &d" + entry.kills()
+            ));
 
             rank++;
         }
 
-        if (players.isEmpty()) {
-            lore.add(color("&7No players online."));
+        if (entries.isEmpty()) {
+            lore.add(color("&7No recorded SpearKills yet."));
         }
 
         return createItem(
@@ -216,16 +217,15 @@ public final class PowerGUI implements Listener {
     }
 
     private ItemStack createAdminItem() {
-        List<String> lore = new ArrayList<>();
-        lore.add(color("&7Click a power to toggle it"));
-        lore.add(color("&7Globally for the server."));
-        lore.add(color(""));
-        lore.add(color("&eAdmin controls enabled"));
-
         return createItem(
                 Material.REDSTONE,
                 "&c&lAdmin Power Control",
-                lore
+                List.of(
+                        "&7Right-click a power icon",
+                        "&7to enable or disable it",
+                        "",
+                        "&eAdmin controls enabled"
+                )
         );
     }
 
@@ -259,25 +259,29 @@ public final class PowerGUI implements Listener {
         };
     }
 
-    private void fillPowerItem(Player player, String power) {
+    private void selectPower(Player player, String power) {
         String path = "powers." + power;
 
-        boolean enabled = plugin.getConfig().getBoolean(
+        if (!plugin.getConfig().getBoolean(
                 path + ".enabled", true
-        );
-
-        if (!enabled) {
-            player.sendMessage(color("&cThis power is disabled by the admin."));
+        )) {
+            player.sendMessage(color(
+                    "&cThis power is disabled by the admin."
+            ));
             return;
         }
 
         int kills = getKills(player);
+
         int requiredKills = plugin.getConfig().getInt(
-                path + ".unlock-kills", Integer.MAX_VALUE
+                path + ".unlock-kills",
+                Integer.MAX_VALUE
         );
 
         if (kills < requiredKills) {
-            player.sendMessage(color("&cYou have not unlocked this power yet."));
+            player.sendMessage(color(
+                    "&cYou have not unlocked this power yet."
+            ));
             return;
         }
 
@@ -311,7 +315,8 @@ public final class PowerGUI implements Listener {
         int slot = event.getRawSlot();
 
         if (slot < 0
-                || slot >= event.getView().getTopInventory().getSize()) {
+                || slot >= event.getView()
+                .getTopInventory().getSize()) {
             return;
         }
 
@@ -319,25 +324,26 @@ public final class PowerGUI implements Listener {
             if (slot == powerSlots[i]) {
                 String power = powers[i];
 
-                if (player.hasPermission(
+                if ((player.isOp()
+                        || player.hasPermission(
                         "spearevolutionextras.admin"
-                ) || player.isOp()) {
-                    if (event.isRightClick()) {
-                        togglePower(player, power);
-                        open(player);
-                        return;
-                    }
+                )) && event.isRightClick()) {
+                    togglePower(player, power);
+                    open(player);
+                    return;
                 }
 
-                fillPowerItem(player, power);
+                selectPower(player, power);
                 return;
             }
         }
 
         if (slot == 45 && (player.isOp()
-                || player.hasPermission("spearevolutionextras.admin"))) {
+                || player.hasPermission(
+                "spearevolutionextras.admin"
+        ))) {
             player.sendMessage(color(
-                    "&eRight-click a power icon to enable or disable it."
+                    "&eRight-click a power icon to toggle it."
             ));
         }
     }
@@ -354,7 +360,9 @@ public final class PowerGUI implements Listener {
         if (!plugin.getConfig().getBoolean(
                 "gui.admin-power-toggle", true
         )) {
-            player.sendMessage(color("&cAdmin power toggle is disabled."));
+            player.sendMessage(color(
+                    "&cAdmin power toggle is disabled."
+            ));
             return;
         }
 
@@ -368,16 +376,17 @@ public final class PowerGUI implements Listener {
         plugin.saveConfig();
 
         player.sendMessage(color(
-                "&d&lSPEAR ADMIN &7» &f" + formatPower(power)
-                        + (!enabled ? " &aEnabled" : " &cDisabled")
+                "&d&lSPEAR ADMIN &7» &f"
+                        + formatPower(power)
+                        + (!enabled
+                        ? " &aEnabled"
+                        : " &cDisabled")
         ));
     }
 
     public int getKills(Player player) {
-        return player.getPersistentDataContainer().getOrDefault(
-                killsKey,
-                PersistentDataType.INTEGER,
-                0
+        return plugin.getKillStorage().getKills(
+                player.getUniqueId()
         );
     }
 
@@ -403,10 +412,13 @@ public final class PowerGUI implements Listener {
     }
 
     private String color(String message) {
-        return ChatColor.translateAlternateColorCodes('&', message);
+        return ChatColor.translateAlternateColorCodes(
+                '&', message
+        );
     }
 
-    private static final class PowerGUIHolder implements InventoryHolder {
+    private static final class PowerGUIHolder
+            implements InventoryHolder {
 
         private Inventory inventory;
 
