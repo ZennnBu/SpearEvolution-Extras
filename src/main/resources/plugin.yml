@@ -1,0 +1,21 @@
+
+name: SpearEvolutionExtras
+version: '${version}'
+main: dev.aimvortex.spearevolutionextras.SpearEvolutionExtras
+api-version: '1.21'
+author: AimVortex
+website: https://github.com/ZennnBu/SpearEvolution-Extras
+softdepend:
+  - SpearEvolution
+
+commands:
+  spear:
+    description: SpearEvolution Extras commands
+    usage: /spear <glow|powers>
+    aliases:
+      - spearextras
+
+permissions:
+  spearevolutionextras.admin:
+    description: Allows administration of SpearEvolution Extras
+    default: op
