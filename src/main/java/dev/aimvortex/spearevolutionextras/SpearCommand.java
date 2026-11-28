@@ -20,11 +20,23 @@ public final class SpearCommand implements CommandExecutor, TabCompleter {
     private final SpearEvolutionExtras plugin;
     private final NamespacedKey spearKey;
     private final NamespacedKey glowKey;
+    private final KillTracker killTracker;
+
+    private final String[] powers = {
+            "fireball",
+            "lightning",
+            "wind",
+            "shadow",
+            "fly",
+            "teleport",
+            "wither"
+    };
 
     public SpearCommand(SpearEvolutionExtras plugin) {
         this.plugin = plugin;
         this.spearKey = new NamespacedKey(plugin, "spear");
         this.glowKey = new NamespacedKey(plugin, "glow");
+        this.killTracker = new KillTracker(plugin);
     }
 
     @Override
@@ -48,12 +60,11 @@ public final class SpearCommand implements CommandExecutor, TabCompleter {
             case "glow" -> toggleGlow(player);
 
             case "powers" -> {
-                player.sendMessage(color("&5&lSpearEvolution &d&lExtras"));
-                player.sendMessage(color("&7Power system is being prepared."));
-                player.sendMessage(color("&fAvailable powers:"));
-                player.sendMessage(color("&cFireball &7| &eLightning &7| &bWind"));
-                player.sendMessage(color("&5Shadow &7| &aFlight &7| &8Wither"));
-                player.sendMessage(color("&dTeleport"));
+                if (args.length == 1) {
+                    showPowers(player);
+                } else {
+                    showPowerStatus(player, args[1].toLowerCase());
+                }
             }
 
             default -> sendHelp(player);
@@ -83,7 +94,7 @@ public final class SpearCommand implements CommandExecutor, TabCompleter {
         );
 
         if (spearTag == null || spearTag != (byte) 1) {
-            player.sendMessage(color("&cHold your Spear first."));
+            player.sendMessage(color("&cHold your Evolution Spear first."));
             return;
         }
 
@@ -103,18 +114,113 @@ public final class SpearCommand implements CommandExecutor, TabCompleter {
         meta.setEnchantmentGlintOverride(newGlow);
         item.setItemMeta(meta);
 
-        player.sendMessage(
-                color(newGlow
+        player.sendMessage(color(
+                newGlow
                         ? "&d&lSPEAR GLOW &7» &aEnabled"
-                        : "&d&lSPEAR GLOW &7» &cDisabled")
+                        : "&d&lSPEAR GLOW &7» &cDisabled"
+        ));
+    }
+
+    private void showPowers(Player player) {
+        int kills = killTracker.getKills(player);
+
+        player.sendMessage(color("&5&lSpearEvolution &d&lPowers"));
+        player.sendMessage(color("&7Your kills: &f" + kills));
+        player.sendMessage(color("&8&m--------------------------"));
+
+        for (String power : powers) {
+            String path = "powers." + power;
+
+            if (!plugin.getConfig().getBoolean(path + ".enabled", true)) {
+                player.sendMessage(color(
+                        "&c" + formatPower(power) + " &7- Disabled"
+                ));
+                continue;
+            }
+
+            int requiredKills = plugin.getConfig().getInt(
+                    path + ".unlock-kills", Integer.MAX_VALUE
+            );
+
+            if (kills >= requiredKills) {
+                player.sendMessage(color(
+                        "&a✔ &f" + formatPower(power) + " &7- &aUnlocked"
+                ));
+            } else {
+                player.sendMessage(color(
+                        "&c✘ &f" + formatPower(power)
+                                + " &7- &c" + requiredKills + " kills"
+                ));
+            }
+        }
+
+        player.sendMessage(color("&8&m--------------------------"));
+        player.sendMessage(color("&7Use &d/spear powers <power>"));
+    }
+
+    private void showPowerStatus(Player player, String power) {
+        String path = "powers." + power;
+
+        if (!isValidPower(power)) {
+            player.sendMessage(color("&cUnknown power. Use &f/spear powers"));
+            return;
+        }
+
+        if (!plugin.getConfig().getBoolean(path + ".enabled", true)) {
+            player.sendMessage(color("&cThis power is currently disabled."));
+            return;
+        }
+
+        int kills = killTracker.getKills(player);
+        int requiredKills = plugin.getConfig().getInt(
+                path + ".unlock-kills", Integer.MAX_VALUE
         );
+
+        player.sendMessage(color("&5&lPOWER: &d" + formatPower(power)));
+        player.sendMessage(color("&7Your kills: &f" + kills));
+        player.sendMessage(color("&7Required kills: &f" + requiredKills));
+
+        if (kills >= requiredKills) {
+            player.sendMessage(color("&aStatus: Unlocked"));
+            player.sendMessage(color(
+                    "&ePower activation will be added in the next update."
+            ));
+        } else {
+            player.sendMessage(color(
+                    "&cLocked! You need &f"
+                            + (requiredKills - kills) + " &cmore kills."
+            ));
+        }
+    }
+
+    private boolean isValidPower(String power) {
+        for (String available : powers) {
+            if (available.equalsIgnoreCase(power)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private String formatPower(String power) {
+        return switch (power) {
+            case "fireball" -> "Fireball";
+            case "lightning" -> "Lightning";
+            case "wind" -> "Wind";
+            case "shadow" -> "Shadow";
+            case "fly" -> "Flight";
+            case "teleport" -> "Teleport";
+            case "wither" -> "Wither Summoning";
+            default -> power;
+        };
     }
 
     private void sendHelp(Player player) {
         player.sendMessage(color("&5&lSpearEvolution Extras"));
         player.sendMessage(color("&d/spear glow &7- Toggle Spear glow"));
-        player.sendMessage(color("&d/spear powers &7- View Spear powers"));
-        player.sendMessage(color("&d/spear powers <power> &7- Use a power"));
+        player.sendMessage(color("&d/spear powers &7- View all powers"));
+        player.sendMessage(color("&d/spear powers <power> &7- Check power status"));
     }
 
     private String color(String message) {
@@ -133,18 +239,12 @@ public final class SpearCommand implements CommandExecutor, TabCompleter {
         if (args.length == 1) {
             completions.add("glow");
             completions.add("powers");
-        } else if (args.length == 2 && args[0].equalsIgnoreCase("powers")) {
-            completions.add("fireball");
-            completions.add("lightning");
-            completions.add("wind");
-            completions.add("shadow");
-            completions.add("fly");
-            completions.add("wither");
-            completions.add("teleport");
+        } else if (args.length == 2
+                && args[0].equalsIgnoreCase("powers")) {
+            completions.addAll(List.of(powers));
         }
 
         String input = args[args.length - 1].toLowerCase();
-
         completions.removeIf(value -> !value.startsWith(input));
 
         return completions;
