@@ -10,6 +10,7 @@ public final class SpearEvolutionExtras extends JavaPlugin {
 
     private PowerGUI powerGUI;
     private PowerManager powerManager;
+    private SpearKillStorage killStorage;
 
     @Override
     public void onEnable() {
@@ -17,6 +18,7 @@ public final class SpearEvolutionExtras extends JavaPlugin {
 
         saveDefaultConfig();
 
+        killStorage = new SpearKillStorage(this);
         powerGUI = new PowerGUI(this);
         powerManager = new PowerManager(this);
 
@@ -39,6 +41,7 @@ public final class SpearEvolutionExtras extends JavaPlugin {
 
         if (spearCommand != null) {
             SpearCommand command = new SpearCommand(this);
+
             spearCommand.setExecutor(command);
             spearCommand.setTabCompleter(command);
         } else {
@@ -61,6 +64,10 @@ public final class SpearEvolutionExtras extends JavaPlugin {
 
     public PowerManager getPowerManager() {
         return powerManager;
+    }
+
+    public SpearKillStorage getKillStorage() {
+        return killStorage;
     }
 
     public static SpearEvolutionExtras getInstance() {
