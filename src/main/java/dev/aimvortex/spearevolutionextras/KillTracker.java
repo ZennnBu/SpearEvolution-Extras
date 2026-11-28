@@ -8,16 +8,28 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
 public final class KillTracker implements Listener {
 
     private final SpearEvolutionExtras plugin;
-    private final NamespacedKey killsKey;
+    private final NamespacedKey spearKey;
+
+    private final String[] powers = {
+            "fireball",
+            "lightning",
+            "wind",
+            "shadow",
+            "fly",
+            "teleport",
+            "wither"
+    };
 
     public KillTracker(SpearEvolutionExtras plugin) {
         this.plugin = plugin;
-        this.killsKey = new NamespacedKey(plugin, "kills");
+        this.spearKey = new NamespacedKey(plugin, "spear");
     }
 
     @EventHandler
@@ -29,14 +41,15 @@ public final class KillTracker implements Listener {
             return;
         }
 
-        int previousKills = getKills(killer);
-        int newKills = previousKills + 1;
+        if (!isHoldingEvolutionSpear(killer)) {
+            return;
+        }
 
-        killer.getPersistentDataContainer().set(
-                killsKey,
-                PersistentDataType.INTEGER,
-                newKills
+        int previousKills = plugin.getKillStorage().getKills(
+                killer.getUniqueId()
         );
+
+        int newKills = plugin.getKillStorage().recordKill(killer);
 
         if (plugin.getConfig().getBoolean(
                 "settings.actionbar.enabled", true
@@ -49,21 +62,32 @@ public final class KillTracker implements Listener {
         checkPowerUnlocks(killer, previousKills, newKills);
     }
 
+    private boolean isHoldingEvolutionSpear(Player player) {
+        ItemStack item = player.getInventory().getItemInMainHand();
+
+        if (item.getType().isAir()) {
+            return false;
+        }
+
+        ItemMeta meta = item.getItemMeta();
+
+        if (meta == null) {
+            return false;
+        }
+
+        Byte spearTag = meta.getPersistentDataContainer().get(
+                spearKey,
+                PersistentDataType.BYTE
+        );
+
+        return spearTag != null && spearTag == (byte) 1;
+    }
+
     private void checkPowerUnlocks(
             Player player,
             int previousKills,
             int newKills
     ) {
-        String[] powers = {
-                "fireball",
-                "lightning",
-                "wind",
-                "shadow",
-                "fly",
-                "teleport",
-                "wither"
-        };
-
         for (String power : powers) {
             String path = "powers." + power;
 
@@ -74,14 +98,23 @@ public final class KillTracker implements Listener {
             }
 
             int requiredKills = plugin.getConfig().getInt(
-                    path + ".unlock-kills", Integer.MAX_VALUE
+                    path + ".unlock-kills",
+                    Integer.MAX_VALUE
             );
 
             if (previousKills < requiredKills
                     && newKills >= requiredKills) {
 
-                String powerName = power.substring(0, 1).toUpperCase()
-                        + power.substring(1);
+                String powerName = switch (power) {
+                    case "fireball" -> "Fireball";
+                    case "lightning" -> "Lightning";
+                    case "wind" -> "Wind";
+                    case "shadow" -> "Shadow";
+                    case "fly" -> "Flight";
+                    case "teleport" -> "Teleport";
+                    case "wither" -> "Wither Summoning";
+                    default -> power;
+                };
 
                 player.sendMessage(
                         "§5§lSPEAR EVOLUTION §d» §aUnlocked: §f"
@@ -93,13 +126,5 @@ public final class KillTracker implements Listener {
                 ));
             }
         }
-    }
-
-    public int getKills(Player player) {
-        return player.getPersistentDataContainer().getOrDefault(
-                killsKey,
-                PersistentDataType.INTEGER,
-                0
-        );
     }
 }
