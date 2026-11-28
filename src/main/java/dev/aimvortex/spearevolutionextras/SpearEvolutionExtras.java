@@ -14,7 +14,6 @@ public final class SpearEvolutionExtras extends JavaPlugin {
 
         saveDefaultConfig();
 
-        // Register /spear command
         PluginCommand spearCommand = getCommand("spear");
 
         if (spearCommand != null) {
@@ -25,9 +24,13 @@ public final class SpearEvolutionExtras extends JavaPlugin {
             getLogger().warning("Command 'spear' is missing from plugin.yml!");
         }
 
-        // Register first-join spear listener
         getServer().getPluginManager().registerEvents(
                 new FirstJoinListener(this),
+                this
+        );
+
+        getServer().getPluginManager().registerEvents(
+                new KillTracker(this),
                 this
         );
 
