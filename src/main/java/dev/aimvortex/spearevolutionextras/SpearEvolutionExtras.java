@@ -14,13 +14,22 @@ public final class SpearEvolutionExtras extends JavaPlugin {
 
         saveDefaultConfig();
 
+        // Register /spear command
         PluginCommand spearCommand = getCommand("spear");
 
         if (spearCommand != null) {
             SpearCommand command = new SpearCommand(this);
             spearCommand.setExecutor(command);
             spearCommand.setTabCompleter(command);
+        } else {
+            getLogger().warning("Command 'spear' is missing from plugin.yml!");
         }
+
+        // Register first-join spear listener
+        getServer().getPluginManager().registerEvents(
+                new FirstJoinListener(this),
+                this
+        );
 
         getLogger().info("SpearEvolution Extras enabled!");
     }
