@@ -1,0 +1,50 @@
+
+settings:
+  first-join:
+    enabled: true
+    spear-material: WOODEN_SPEAR
+    glowing: true
+    unbreakable: true
+    prevent-drop: true
+    allow-inventory-move: true
+
+  actionbar:
+    enabled: true
+
+powers:
+  fireball:
+    enabled: true
+    unlock-kills: 10
+    cooldown-seconds: 5
+
+  lightning:
+    enabled: true
+    unlock-kills: 25
+    cooldown-seconds: 10
+
+  wind:
+    enabled: true
+    unlock-kills: 50
+    cooldown-seconds: 12
+
+  shadow:
+    enabled: true
+    unlock-kills: 100
+    duration-seconds: 120
+    cooldown-seconds: 60
+
+  fly:
+    enabled: true
+    unlock-kills: 200
+    duration-seconds: 15
+    cooldown-seconds: 60
+
+  teleport:
+    enabled: true
+    unlock-kills: 300
+    cooldown-seconds: 20
+
+  wither:
+    enabled: true
+    unlock-kills: 500
+    cooldown-seconds: 300
